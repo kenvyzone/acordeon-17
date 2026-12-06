@@ -2,7 +2,8 @@ import { EN, ES, pcOf, midiOf, midiName, parseText, toText, trackInfo, arrange }
 import { parseMidi } from './midi.js';
 import { parseMusicXML, readMXL } from './musicxml.js';
 import { Listener, transcribe, recordAudio } from './pitch.js';
-import { ac, tone, click, hz, bassTone, chordTone } from './audio.js';
+import { ac, tone, click, hz, bassTone, chordTone, cutSynth } from './audio.js';
+import { play as S_play, cut as S_cut, drum as S_drum, preload as S_preload, has as S_has, instFor } from './sampler.js';
 import { BUILT } from './songs.js';
 import { DEDICATORIA } from './config.js';
 
@@ -63,7 +64,7 @@ function drawBass() {
 }
 
 /* ---------- Reproductor ---------- */
-let beatPos = 0, song = null, evs = [], idx = 0, playing = false, timer = null, metro = null, mode = 'esc';
+let nextT = null, beatPos = 0, song = null, evs = [], idx = 0, playing = false, timer = null, metro = null, mode = 'esc';
 let A = null, B = null, hits = [];
 
 function evLabel(e) {
@@ -116,27 +117,78 @@ function show(i) {
   $('#next').textContent = nx ? 'Sigue: ' + nx : 'Última nota';
 }
 const beatMs = () => 60000 / ((song.bpm || 90) * (+$('#tempo').value / 100));
-// Acompañamiento de polka (bajo-acorde) al escuchar, con el acorde que la app propone para cada nota.
-function accomp(e, ms, startBeat) {
-  if (!$('#acomp').checked || !e.chord || evs.some(x => x.kind === 'lb' || x.kind === 'la')) return;
+// ---- Sonido: instrumentos grabados (sampler) con el sintetizador como respaldo ----
+const leadInst = () => instFor(song.band ? song.band.lead : 21);
+function playNote(inst, m, dur, vol, when) { if (!S_play(inst, m, dur, vol, when)) tone([hz(m)], dur, vol * 0.16, when); }
+function playBass(pc, dur, when) { if (!S_play('acoustic_bass', 36 + pc, dur, 0.9, when)) bassTone(pc, dur, when); }
+function playChord(pc, dur, when) {
+  let ok = true;
+  for (const k of [0, 4, 7]) ok = S_play('accordion', 60 + pc + k - (pc + k >= 7 ? 12 : 0), dur, 0.32, when) && ok;
+  if (!ok) chordTone(pc, dur, when);
+}
+// Acompañamiento de polka (bajo-acorde) para canciones sin banda propia.
+function accomp(e, sb, startBeat, at) {
+  if (!$('#acomp').checked || band || !e.chord || evs.some(x => x.kind === 'lb' || x.kind === 'la')) return;
   const pc = pcOf(e.chord); if (pc == null) return;
-  const sb = ms / 1000 / e.dur, end = startBeat + e.dur - 1e-6;
+  const end = startBeat + e.dur - 1e-6;
   for (let b = Math.ceil(startBeat * 2 - 1e-6) / 2; b < end; b += 0.5) {
-    const when = (b - startBeat) * sb, k = Math.round(b * 2);
-    if (k % 2 === 0) bassTone((k / 2) % 2 === 0 ? pc : (pc + 7) % 12, sb * 0.45, when);
-    else chordTone(pc, sb * 0.3, when);
+    const when = at + (b - startBeat) * sb, k = Math.round(b * 2);
+    if (k % 2 === 0) playBass((k / 2) % 2 === 0 ? pc : (pc + 7) % 12, sb * 0.45, when);
+    else playChord(pc, sb * 0.3, when);
   }
 }
-function sound(e, ms) {
-  const d = Math.max(0.08, ms / 1000 * 0.92);
-  if (e.kind === 'n') tone([hz(e.midi)], d, 0.13);
-  else if (e.kind === 'lb' && e.pc != null) bassTone(e.pc, d);
-  else if (e.kind === 'la' && e.pc != null) chordTone(e.pc, d);
+// Banda de la canción original (bajo, bajo sexto, sax, batería) en la ventana de tiempo de este evento.
+function bandWindow(b0, b1, sb, at) {
+  if (!band || !$('#acomp').checked) return;
+  for (const n of band.notes) {
+    if (n.s < b0 - 1e-6) continue;
+    if (n.s >= b1 - 1e-6) break;
+    playNote(n.i, n.m, Math.max(0.06, n.d * sb * 0.95), n.v, at + (n.s - b0) * sb);
+  }
+  for (const n of band.drums) {
+    if (n.s < b0 - 1e-6) continue;
+    if (n.s >= b1 - 1e-6) break;
+    S_drum(n.m, 0.35, at + (n.s - b0) * sb);
+  }
+}
+function sound(e, sb, at) {
+  const d = Math.max(0.08, e.dur * sb * 0.92);
+  if (e.kind === 'n') playNote(leadInst(), e.midi, d, 0.85, at);
+  else if (e.kind === 'lb' && e.pc != null) playBass(e.pc, d, at);
+  else if (e.kind === 'la' && e.pc != null) playChord(e.pc, d, at);
+}
+let band = null;
+function loadBand() {
+  band = null;
+  const b = song && song.band;
+  if (!b) return;
+  const notes = [];
+  for (const t of b.tr) {
+    const inst = instFor(t.p), v = t.p >= 32 && t.p <= 39 ? 0.75 : t.p >= 24 && t.p <= 31 ? 0.38 : 0.5;
+    for (const x of t.n.split(';')) { const [s0, m, d] = x.split(',').map(Number); notes.push({ s: s0, m, d, i: inst, v }); }
+  }
+  const drums = b.dr ? b.dr.split(';').map(x => { const [s0, m] = x.split(',').map(Number); return { s: s0, m }; }) : [];
+  notes.sort((x, y) => x.s - y.s); drums.sort((x, y) => x.s - y.s);
+  band = { notes, drums };
+}
+// Descarga las notas grabadas que necesita la canción (la primera vez tarda unos segundos).
+async function loadSounds() {
+  const need = evs.filter(e => e.kind === 'n').map(e => [leadInst(), e.midi]);
+  if (band && $('#acomp').checked) band.notes.forEach(n => need.push([n.i, n.m]));
+  if (!band && evs.some(e => e.chord)) for (let pc = 0; pc < 12; pc++) need.push(['acoustic_bass', 36 + pc], ['accordion', 60 + pc]);
+  if (need.every(([i, m]) => S_has(i, m))) return;
+  const btn = $('#play');
+  btn.disabled = true;
+  await Promise.race([
+    S_preload(need, f => { btn.textContent = `Cargando sonidos ${Math.round(f * 100)}%`; }),
+    new Promise(r => setTimeout(r, 20000)),
+  ]);
+  btn.disabled = false;
 }
 const startIdx = () => A ?? 0;
 const endIdx = () => B ?? evs.length - 1;
 function stop() {
-  playing = false; clearTimeout(timer); clearInterval(metro);
+  playing = false; clearTimeout(timer); clearInterval(metro); S_cut(); cutSynth(); nextT = null;
   $('#play').textContent = '▶ Tocar';
 }
 function finishRun() {
@@ -156,27 +208,34 @@ function stepRun() {
   if (!playing) return;
   const e = evs[idx];
   show(idx);
-  const ms = e.dur * beatMs();
-  if (mode === 'esc') { sound(e, ms); accomp(e, ms, beatPos); }
-  beatPos += e.dur;
+  const sb = beatMs() / 1000, c = ac();
+  if (nextT == null || nextT < c.currentTime) nextT = c.currentTime + 0.05;
+  const at = nextT - c.currentTime;
+  if (mode === 'esc') { sound(e, sb, at); accomp(e, sb, beatPos, at); }
+  if (mode !== 'paso') bandWindow(beatPos, beatPos + e.dur, sb, at);
+  beatPos += e.dur; nextT += e.dur * sb;
+  // el reloj de audio manda; el temporizador solo despierta un poquito antes para programar lo siguiente
+  const ms = Math.max(0, (nextT - c.currentTime - 0.06) * 1000);
   timer = setTimeout(() => {
     if (mode === 'yo' && mic.on && e.kind === 'n') markChip(idx, !!hits[idx]);
     idx++;
     if (idx > endIdx()) {
       finishRun();
-      if ($('#loop').checked) { idx = startIdx(); hits = []; beatPos = 0; if (mode === 'yo') { clearChips(); } }
+      if ($('#loop').checked) { idx = startIdx(); hits = []; beatPos = beatAt(idx); if (mode === 'yo') { clearChips(); } }
       else { stop(); idx = startIdx(); show(idx); return; }
     }
     stepRun();
   }, ms);
 }
 function clearChips() { $$('.chip.ok, .chip.bad').forEach(c => c.classList.remove('ok', 'bad')); }
-function play() {
+const beatAt = i => evs.slice(0, i).reduce((s, e) => s + e.dur, 0);
+async function play() {
   if (playing) { stop(); return; }
   if (!evs.length) return;
   ac();
+  if (mode !== 'paso') await loadSounds();
   if (idx < startIdx() || idx > endIdx()) idx = startIdx();
-  playing = true; hits = []; clearChips(); $('#score').hidden = true; beatPos = 0;
+  playing = true; hits = []; clearChips(); $('#score').hidden = true; beatPos = beatAt(idx); nextT = null;
   $('#play').textContent = '■ Parar';
   if (mode === 'yo') {
     let n = 0;
@@ -195,6 +254,7 @@ function setSong(id) {
   stop();
   song = allSongs().find(s => s.id === id) || BUILT[0];
   evs = parseText(song.notes);
+  loadBand();
   idx = 0; A = null; B = null; hits = [];
   $('#song').value = song.id;
   $('#score').hidden = true;
@@ -222,7 +282,7 @@ function updateAB() {
 $('#keys').addEventListener('pointerdown', ev => {
   const b = ev.target.closest('button'); if (!b) return;
   const m = +b.dataset.m;
-  ac(); tone([hz(m)], 0.45, 0.13);
+  ac(); playNote('accordion', m, 0.45, 0.85, 0);
   b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 180);
   if (mode === 'paso' && evs[idx] && evs[idx].kind === 'n' && evs[idx].midi % 12 === m % 12) { markChip(idx, true); setTimeout(advancePaso, 200); }
 });
@@ -340,7 +400,7 @@ $('#editCur').addEventListener('click', () => openEditor(song));
 $('#edkeys').addEventListener('pointerdown', ev => {
   const b = ev.target.closest('button'); if (!b) return;
   const m = +b.dataset.m;
-  ac(); tone([hz(m)], 0.4, 0.13);
+  ac(); playNote('accordion', m, 0.4, 0.85, 0);
   b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 180);
   if (rec) {
     const ch = $('#chd').value;
@@ -511,6 +571,16 @@ $('#recAudio').addEventListener('click', async e => {
   }
 });
 
+// Guarda el resto de la canción (bajo, bajo sexto, sax, batería...) para tocarlo de fondo, en el mismo tono que la melodía.
+function makeBand(im, res) {
+  const q = x => Math.round(x * 96) / 96, o = res.offset || 0, sh = res.shift || 0;
+  const enc = notes => notes.filter(n => n.start + n.dur > o && n.dur >= 0.03)
+    .map(n => [q(Math.max(0, n.start - o)), n.midi + sh, q(Math.max(0.05, n.dur))].join(',')).join(';');
+  const tr = im.tracks.map((t, i) => i === im.sel ? null : { p: t.program ?? 0, n: enc(t.notes) }).filter(t => t && t.n);
+  const dr = (im.drums || []).filter(n => n.start >= o).map(n => [q(n.start - o), n.midi].join(',')).join(';');
+  if (!tr.length && !dr) return null;
+  return { tr, dr, lead: im.tracks[im.sel].program ?? 21 };
+}
 function startTracks(r, name) {
   if (!r.tracks.length) throw new Error('El archivo no trae notas');
   const scored = r.tracks.map((t, i) => {
@@ -533,7 +603,8 @@ function startTracks(r, name) {
 function recompute() {
   if (!imp) return;
   const sv = $('#iShift').value;
-  const r = arrange({ track: imp.tracks[imp.sel], all: imp.all, low: S.low, cols: cols(), ts: imp.ts, pick: $('#iPick').value, shift: sv === 'auto' ? null : +sv });
+  const hasBand = imp.tracks.length > 1 || (imp.drums && imp.drums.length > 0);
+  const r = arrange({ track: imp.tracks[imp.sel], all: imp.all, low: S.low, cols: cols(), ts: imp.ts, pick: $('#iPick').value, shift: sv === 'auto' ? null : +sv, capRests: !hasBand });
   imp.res = r;
   if (!r) { $('#iStats').textContent = 'Esa pista no trae melodía.'; $('#iStrip').innerHTML = ''; return; }
   const n = r.events.filter(e => e.kind === 'n').length, folded = r.events.filter(e => e.fold).length;
@@ -558,7 +629,7 @@ $('#iPrev').addEventListener('click', () => {
   let t = 0.05;
   for (const e of imp.res.events) {
     if (t > 12) break;
-    if (e.kind === 'n') tone([hz(e.midi)], Math.max(0.08, e.dur * spb * 0.92), 0.13, t);
+    if (e.kind === 'n') playNote('accordion', e.midi, Math.max(0.08, e.dur * spb * 0.92), 0.85, t);
     t += e.dur * spb;
   }
 });
@@ -566,7 +637,8 @@ $('#iSave').addEventListener('click', () => {
   if (!imp || !imp.res) return;
   const name = $('#iName').value.trim() || 'Canción nueva';
   const id = 'c' + Date.now();
-  custom.push({ id, name, bpm: Math.max(30, Math.min(260, +$('#iBpm').value || 100)), beats: imp.ts[0] || 4, notes: toText(imp.res.events) });
+  const band = makeBand(imp, imp.res);
+  custom.push({ id, name, bpm: Math.max(30, Math.min(260, +$('#iBpm').value || 100)), beats: imp.ts[0] || 4, notes: toText(imp.res.events), ...(band ? { band } : {}) });
   store(); drawSongs(); setSong(id);
   $('#tempo').value = 50; $('#tval').textContent = '50%';
   resetImport();

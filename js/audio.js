@@ -29,6 +29,14 @@ function master() {
   return bus;
 }
 
+let sess = null;
+function synthSess() { if (!sess) { sess = ac().createGain(); sess.connect(master()); } return sess; }
+export function cutSynth() {
+  if (!sess) return;
+  const s = sess; sess = null;
+  try { s.gain.setTargetAtTime(0, ac().currentTime, 0.02); setTimeout(() => s.disconnect(), 200); } catch (e) { s.disconnect(); }
+}
+
 // Onda de pulso (30%) con caída suave: suena a lengüeta, no a teclado electrónico.
 function reedWave() {
   if (reed) return reed;
@@ -43,7 +51,7 @@ const VOICES = [{ dt: 0, g: 1 }, { dt: 17, g: 0.8 }, { dt: -15, g: 0.8 }];
 
 export function tone(fs, dur, vol, when = 0, opts = {}) {
   try {
-    const c = ac(), t = c.currentTime + when, g = c.createGain(), dest = master();
+    const c = ac(), t = c.currentTime + when, g = c.createGain(), dest = synthSess();
     const voices = opts.voices || VOICES;
     // fuelle: entra rápido con un pequeño empujón y se asienta; al soltar cierra rápido
     const a = 0.018, peak = vol * 1.25, end = t + Math.max(0.06, dur);

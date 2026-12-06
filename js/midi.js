@@ -25,7 +25,7 @@ export function parseMidi(buf) {
   if (div & 0x8000) throw new Error('Este MIDI usa tiempo SMPTE, no soportado');
 
   let tempo = null, ts = null, title = '';
-  const raw = [];
+  const raw = [], drums = [];
   for (let t = 0; t < ntr && p + 8 <= len; t++) {
     const id = str(4), l = u32(), end = Math.min(len, p + l);
     if (id !== 'MTrk') { p = end; continue; }
@@ -58,14 +58,14 @@ export function parseMidi(buf) {
     p = end;
     if (!title && name && !Object.keys(byCh).length) title = name;
     for (const ch of Object.keys(byCh)) {
-      if (+ch === 9) continue; // batería
+      if (+ch === 9) { drums.push(...byCh[ch]); continue; } // batería: no es melodía, pero sirve de fondo
       raw.push({ name, ch: +ch, program: prog[ch], notes: byCh[ch].sort((x, y) => x.start - y.start) });
     }
   }
   const tracks = raw.map((r, i) => {
     const inst = instrumentName(r.program);
     const label = [r.name, inst].filter(Boolean).join(' · ') || ('Pista ' + (i + 1));
-    return { name: label, notes: r.notes, accordion: r.program === 21 || r.program === 23 || /acord|accord/i.test(r.name) };
+    return { name: label, notes: r.notes, program: r.program ?? 0, accordion: r.program === 21 || r.program === 23 || /acord|accord/i.test(r.name) };
   });
-  return { tracks, bpm: tempo ? Math.round(tempo) : 100, ts: ts || [4, 4], title };
+  return { tracks, drums: drums.sort((x, y) => x.start - y.start), bpm: tempo ? Math.round(tempo) : 100, ts: ts || [4, 4], title };
 }

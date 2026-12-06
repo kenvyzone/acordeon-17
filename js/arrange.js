@@ -123,7 +123,7 @@ function bestOctave(mel, shift, low) {
 }
 
 // Acomoda una pista al teclado: elige transporte, dobla notas que no caben y propone acordes de la izquierda.
-export function arrange({ track, all, low, cols, ts = [4, 4], pick = 'high', shift = null }) {
+export function arrange({ track, all, low, cols, ts = [4, 4], pick = 'high', shift = null, capRests = true }) {
   const mel = melodyFrom(track.notes, { pick });
   if (!mel.length) return null;
   const measure = ts[0] * 4 / ts[1];
@@ -151,8 +151,9 @@ export function arrange({ track, all, low, cols, ts = [4, 4], pick = 'high', shi
   const events = [];
   let cursor = offset;
   for (const n of mel) {
-    // Silencios largos (cuando canta la voz) se recortan a 2 compases para no esperar de más al practicar.
-    if (n.start > cursor + 1e-6) events.push({ kind: 'r', dur: Math.min(n.start - cursor, measure * 2), start: cursor });
+    // Sin banda de fondo, los silencios largos (cuando canta la voz) se recortan a 2 compases para no esperar de más.
+    // Con banda se respetan completos, para que todo vaya a tiempo con la grabación.
+    if (n.start > cursor + 1e-6) events.push({ kind: 'r', dur: capRests ? Math.min(n.start - cursor, measure * 2) : n.start - cursor, start: cursor });
     let m = n.midi + total, fold = false;
     while (m < low) { m += 12; fold = true; }
     while (m > low + 16) { m -= 12; fold = true; }
@@ -172,5 +173,5 @@ export function arrange({ track, all, low, cols, ts = [4, 4], pick = 'high', shi
   }
   let cur = null;
   for (const e of events) { if (e.chord) cur = e.chord; else e.chord = cur; delete e.start; }
-  return { events, shift: pickRes.s, oct: pickRes.o, inFrac: pickRes.inFrac, fit: pickRes.fit, chords: [...used] };
+  return { events, offset, shift: pickRes.s, oct: pickRes.o, inFrac: pickRes.inFrac, fit: pickRes.fit, chords: [...used] };
 }
