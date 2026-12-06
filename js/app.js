@@ -2,7 +2,7 @@ import { EN, ES, pcOf, midiOf, midiName, parseText, toText, trackInfo, arrange }
 import { parseMidi } from './midi.js';
 import { parseMusicXML, readMXL } from './musicxml.js';
 import { Listener, transcribe, recordAudio } from './pitch.js';
-import { ac, tone, click, hz, bassTone, chordTone, cutSynth } from './audio.js';
+import { ac, tone, click, hz, bassTone, chordTone, cutSynth, unlockAudio } from './audio.js';
 import { play as S_play, cut as S_cut, drum as S_drum, preload as S_preload, has as S_has, instFor } from './sampler.js';
 import { BUILT } from './songs.js';
 import { DEDICATORIA } from './config.js';
@@ -233,7 +233,10 @@ const beatAt = i => evs.slice(0, i).reduce((s, e) => s + e.dur, 0);
 async function play() {
   if (playing) { stop(); return; }
   if (!evs.length) return;
-  ac();
+  unlockAudio();
+  const c0 = ac();
+  if (c0.state !== 'running') await Promise.race([c0.resume().catch(() => {}), new Promise(r => setTimeout(r, 1000))]);
+  if (c0.state !== 'running') { toast('El teléfono no dejó prender el sonido. Toca ▶ otra vez.'); return; }
   if (mode !== 'paso') await loadSounds();
   if (idx < startIdx() || idx > endIdx()) idx = startIdx();
   playing = true; hits = []; clearChips(); $('#score').hidden = true; beatPos = beatAt(idx); nextT = null;

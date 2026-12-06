@@ -3,10 +3,38 @@
 // onda de pulso angosta (nasal, como lengüeta) y un filtro que resalta los medios.
 let ctx = null, bus = null, reed = null;
 export const ac = () => {
-  if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
-  if (ctx.state === 'suspended') ctx.resume();
+  if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+  if (ctx.state !== 'running') { try { ctx.resume(); } catch (e) { /* */ } }
   return ctx;
 };
+
+// ---- Desbloqueo del sonido en teléfonos ----
+// iPhone: el audio de la web se calla con el botón de silencio y no arranca hasta un toque.
+// Truco: en el primer toque se reproduce un audio HTML mudo en bucle (eso pone el teléfono en modo "música",
+// que ignora el botón de silencio) y un sonido vacío en el AudioContext para despertarlo.
+let unlocked = false, keep = null;
+function silentWav() {
+  const sr = 8000, n = sr / 2, b = new ArrayBuffer(44 + n * 2), v = new DataView(b);
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+  return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
+}
+export function unlockAudio() {
+  const c = ac();
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* */ }
+  if (!keep) {
+    try { keep = new Audio(silentWav()); keep.loop = true; keep.setAttribute('playsinline', ''); keep.volume = 0.01; } catch (e) { keep = null; }
+  }
+  if (keep && keep.paused) keep.play().catch(() => {});
+  if (!unlocked) {
+    try { const s = c.createBufferSource(); s.buffer = c.createBuffer(1, 1, 22050); s.connect(c.destination); s.start(0); } catch (e) { /* */ }
+  }
+  if (c.state === 'running') unlocked = true;
+}
+['pointerdown', 'touchend', 'click', 'keydown'].forEach(ev => document.addEventListener(ev, unlockAudio, { capture: true, passive: true }));
+// al volver a la app después de bloquear el teléfono, el sonido se queda dormido: se despierta con el siguiente toque
+document.addEventListener('visibilitychange', () => { if (!document.hidden && ctx && ctx.state !== 'running') unlocked = false; });
 export const hz = m => 440 * 2 ** ((m - 69) / 12);
 
 // Cadena común: medios nasales → brillo controlado → compresor → un poquito de "cuarto".

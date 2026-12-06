@@ -1,5 +1,5 @@
 // Guarda la app en el teléfono para que funcione sin internet.
-const V = 'acd-v7';
+const V = 'acd-v8';
 const SND = 'acd-sonidos'; // notas grabadas: se guardan para siempre, no cambian
 const SHELL = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/arrange.js', 'js/midi.js', 'js/musicxml.js', 'js/pitch.js', 'js/audio.js', 'js/sampler.js', 'js/songs.js', 'js/config.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png'];
 
