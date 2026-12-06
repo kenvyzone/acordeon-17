@@ -92,6 +92,7 @@ function show(i) {
   $$('.keys .on, .lh .on, .lh .soft').forEach(b => b.classList.remove('on', 'soft'));
   $$('.chip.cur').forEach(b => b.classList.remove('cur'));
   if (!e) return;
+  updSeek(i);
   const chip = $('#strip').children[i];
   if (chip) { chip.classList.add('cur'); const s = $('#strip'); s.scrollTo({ left: chip.offsetLeft - s.clientWidth / 2 + chip.clientWidth / 2, behavior: 'smooth' }); }
   const c = cols();
@@ -113,7 +114,7 @@ function show(i) {
     const pc = pcOf(e.chord), ci = c.findIndex(x => x.pc === pc);
     $$(`.lh [data-i="${ci}"]`).forEach(b => b.classList.add('soft'));
   }
-  const nx = evs.slice(i + 1, i + 4).map(x => evLabel(x).a).join('  ·  ');
+  const nx = evs.slice(i + 1).filter(x => x.kind !== 'r').slice(0, 3).map(x => evLabel(x).a).join('  ·  ');
   $('#next').textContent = nx ? 'Sigue: ' + nx : 'Última nota';
 }
 const beatMs = () => 60000 / ((song.bpm || 90) * (+$('#tempo').value / 100));
@@ -189,7 +190,7 @@ const startIdx = () => A ?? 0;
 const endIdx = () => B ?? evs.length - 1;
 function stop() {
   playing = false; clearTimeout(timer); clearInterval(metro); S_cut(); cutSynth(); nextT = null;
-  $('#play').textContent = '▶ Tocar';
+  $('#play').textContent = idx > startIdx() && idx <= endIdx() ? '▶ Seguir' : '▶ Tocar';
 }
 function finishRun() {
   if (mic.on && mode === 'yo') {
@@ -222,7 +223,7 @@ function stepRun() {
     if (idx > endIdx()) {
       finishRun();
       if ($('#loop').checked) { idx = startIdx(); hits = []; beatPos = beatAt(idx); if (mode === 'yo') { clearChips(); } }
-      else { stop(); idx = startIdx(); show(idx); return; }
+      else { stop(); idx = startIdx(); show(idx); $('#play').textContent = '▶ Tocar'; return; }
     }
     stepRun();
   }, ms);
@@ -236,7 +237,7 @@ async function play() {
   if (mode !== 'paso') await loadSounds();
   if (idx < startIdx() || idx > endIdx()) idx = startIdx();
   playing = true; hits = []; clearChips(); $('#score').hidden = true; beatPos = beatAt(idx); nextT = null;
-  $('#play').textContent = '■ Parar';
+  $('#play').textContent = '⏸ Pausa';
   if (mode === 'yo') {
     let n = 0;
     const b = song.beats || 4;
@@ -258,7 +259,8 @@ function setSong(id) {
   idx = 0; A = null; B = null; hits = [];
   $('#song').value = song.id;
   $('#score').hidden = true;
-  updateAB(); drawStrip(); show(0);
+  seekSong = null; updateAB(); drawStrip(); show(0);
+  $('#play').textContent = '▶ Tocar';
   LS.set('acd-last', song.id);
 }
 function drawSongs() {
@@ -331,6 +333,48 @@ $('#speed').addEventListener('click', ev => {
   $('#tempo').value = b.dataset.t; syncSpeed();
 });
 $('#toSongs').addEventListener('click', () => showView('canciones'));
+
+/* ---------- Moverse por la canción: inicio, atrás, adelante y barra ---------- */
+const mmss = sec => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
+let totalBeats = 0, seekSong = null;
+function updSeek(i) {
+  const sk = $('#seek');
+  if (seekSong !== song) { seekSong = song; sk.max = Math.max(0, evs.length - 1); totalBeats = beatAt(evs.length); }
+  sk.value = i;
+  const spb = 60 / (song.bpm || 90);
+  $('#tNow').textContent = mmss(beatAt(i) * spb);
+  $('#tEnd').textContent = mmss(totalBeats * spb);
+}
+function jumpTo(i) {
+  const was = playing;
+  if (was) stop();
+  idx = Math.max(0, Math.min(evs.length - 1, i));
+  if (mode === 'paso' && evs[idx] && evs[idx].kind !== 'n') skipToNote();
+  show(idx);
+  if (was) play();
+  else $('#play').textContent = idx > startIdx() ? '▶ Seguir' : '▶ Tocar';
+}
+// brinco de unos 4 segundos (mínimo 8 tiempos)
+function jumpBeats(d) {
+  const step = Math.max(8, (song.beats || 4) * 2) * d;
+  const target = beatAt(idx) + step;
+  let b = 0, i = 0;
+  while (i < evs.length - 1 && b + evs[i].dur <= target + 1e-6) { b += evs[i].dur; i++; }
+  jumpTo(target <= 0 ? 0 : i);
+}
+$('#toStart').addEventListener('click', () => jumpTo(startIdx()));
+$('#back').addEventListener('click', () => jumpBeats(-1));
+$('#fwd').addEventListener('click', () => jumpBeats(1));
+let resumeAfterSeek = false;
+$('#seek').addEventListener('input', e => {
+  // mientras arrastra solo se mueve la vista; al soltar sigue desde ahí si estaba tocando
+  if (playing) { resumeAfterSeek = true; stop(); }
+  idx = +e.target.value; show(idx);
+});
+$('#seek').addEventListener('change', e => {
+  jumpTo(+e.target.value);
+  if (resumeAfterSeek) { resumeAfterSeek = false; play(); }
+});
 $('#song').addEventListener('change', e => setSong(e.target.value));
 
 /* ---------- Paso a paso con micrófono ---------- */

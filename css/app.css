@@ -147,6 +147,10 @@ code{font-size:13px;background:var(--red2);padding:1px 4px;border-radius:4px}
 .ctrl{display:flex;gap:8px;margin-top:12px}
 .ctrl .play{flex:1;min-height:56px;font-size:20px;border-radius:16px}
 .ctrl .step{min-height:56px;border-radius:16px}
+.ctrl .tp{flex:none;width:52px;min-height:56px;border-radius:16px;font-size:20px;padding:0}
+.stepmode .ctrl .jump{display:none}
+.seek{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;color:var(--soft);font-variant-numeric:tabular-nums}
+.seek input{flex:1;height:32px}
 .ctrl .stepnext{flex:1;font-weight:700;background:var(--red);color:#fff;border-color:var(--red);font-size:18px}
 .speed{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}
 .speed button{font-size:15px;border-radius:12px}

@@ -79,9 +79,17 @@
       <div class="now"><span class="big" id="big">Sol</span><span class="sub" id="sub">Dale a ▶ para empezar</span></div>
       <div class="next" id="next"></div>
       <div class="ctrl">
+        <button class="tp" id="toStart" aria-label="Regresar al inicio de la canción" title="Al inicio">⏮</button>
+        <button class="tp jump" id="back" aria-label="Regresar un poco" title="Regresar un poco">⏪</button>
         <button class="step" id="prev" aria-label="Nota anterior">◀</button>
         <button class="play" id="play">▶ Tocar</button>
         <button class="step stepnext" id="nxt">Siguiente ▶</button>
+        <button class="tp jump" id="fwd" aria-label="Adelantar un poco" title="Adelantar un poco">⏩</button>
+      </div>
+      <div class="seek">
+        <span id="tNow">0:00</span>
+        <input type="range" id="seek" min="0" max="0" value="0" step="1" aria-label="Mover a cualquier parte de la canción">
+        <span id="tEnd">0:00</span>
       </div>
 
       <div class="speed" id="speed" role="group" aria-label="Velocidad">
