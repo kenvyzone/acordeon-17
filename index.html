@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Acordeón 17</title>
+<meta name="description" content="Aprende cualquier canción en tu acordeón de 17 teclas, nota por nota.">
+<meta name="theme-color" content="#b3122e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Acordeón 17">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="top">
+  <h1>Acordeón 17</h1>
+  <p id="tagline">Mete cualquier canción y apréndela nota por nota</p>
+</header>
+<nav class="tabs" aria-label="Secciones">
+  <button class="tab sel" data-v="practicar">Practicar</button>
+  <button class="tab" data-v="canciones">Canciones</button>
+  <button class="tab" data-v="ajustes">Ajustes</button>
+  <button class="tab" data-v="ayuda">Ayuda</button>
+</nav>
+
+<main class="wrap">
+  <!-- PRACTICAR -->
+  <section id="v-practicar" class="view">
+    <div class="panel" id="player">
+      <div class="row">
+        <select id="song" aria-label="Elegir canción o ejercicio" style="flex:1 1 200px"></select>
+        <button id="editCur">✎ Corregir</button>
+      </div>
+      <div class="now"><span class="big" id="big">Sol</span><span class="sub" id="sub">Elige algo y dale a Tocar</span></div>
+      <div class="next" id="next"></div>
+      <div class="keys" id="keys" aria-label="Teclado de la mano derecha"></div>
+      <div class="lh" id="lh"></div>
+      <div class="strip" id="strip"></div>
+      <div class="row ab">
+        <span class="lab">Practicar un pedazo:</span>
+        <button id="setA">Desde aquí</button>
+        <button id="setB">Hasta aquí</button>
+        <button id="clrAB">Toda</button>
+      </div>
+      <p class="note" id="abInfo"></p>
+
+      <div class="seg" id="mode" style="margin-top:12px">
+        <button data-m="esc" class="sel">Escuchar</button>
+        <button data-m="yo">Toco yo</button>
+        <button data-m="paso">Paso a paso</button>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button class="play" id="play">▶ Tocar</button>
+        <button class="step" id="prev">◀ Atrás</button>
+        <button class="step" id="nxt">Siguiente ▶</button>
+        <label class="chk"><input type="checkbox" id="loop"> Repetir</label>
+      </div>
+      <div class="tempo"><span>Velocidad</span><input type="range" id="tempo" min="25" max="120" step="5" value="60" aria-label="Velocidad"><span id="tval">60%</span></div>
+
+      <div class="micbox">
+        <button id="mic" class="mic">🎤 Escucharme</button>
+        <div class="meter" aria-hidden="true"><i id="lvl"></i></div>
+        <span class="heard" id="heard">Micrófono apagado</span>
+      </div>
+      <p class="note" id="modeHelp"></p>
+      <p class="score" id="score" hidden></p>
+    </div>
+
+    <div class="panel tips">
+      <h2>Cómo se usa</h2>
+      <p><b>1. Escuchar:</b> la app toca la canción y te ilumina cada tecla. Bájale la velocidad lo que necesites.</p>
+      <p><b>2. Paso a paso:</b> prende el micrófono 🎤. La app te marca una tecla y espera a que la toques en tu acordeón; si le atinas, pasa sola a la siguiente.</p>
+      <p><b>3. Toco yo:</b> te da la cuenta, marca el pulso y tú tocas a tiempo. Con el micrófono prendido, al final te dice cuántas notas le atinaste.</p>
+      <p><b>Pedacito por pedacito:</b> toca una nota de la tira, dale "Desde aquí", toca otra y "Hasta aquí". Con Repetir prendido se queda en ese pedazo hasta que te salga.</p>
+      <p><b>Mano izquierda:</b> el botón con borde dorado es el acorde que va. El ritmo norteño sale de alternar bajo y acorde: bajo, acorde, bajo, acorde.</p>
+    </div>
+  </section>
+
+  <!-- CANCIONES -->
+  <section id="v-canciones" class="view" hidden>
+    <div class="panel">
+      <h2>Agregar una canción</h2>
+      <p class="note" style="margin:0 0 12px">Sube un MIDI, una partitura de MuseScore (MusicXML) o un audio, y la app la acomoda a tus 17 teclas.</p>
+      <button class="play wide" id="goImport">＋ Agregar canción</button>
+    </div>
+    <div class="panel">
+      <h2>Tus canciones</h2>
+      <ul class="list" id="clist"></ul>
+    </div>
+    <div class="panel" id="editor">
+      <h2 id="edTitle">Escribir una canción a mano</h2>
+      <p class="note" style="margin:0 0 10px">Activa Grabar y toca las teclas de la pantalla en orden, o corrige aquí las notas de una canción que importaste.</p>
+      <input type="text" id="cname" placeholder="Nombre de la canción" aria-label="Nombre de la canción">
+      <div class="grid2" style="margin-top:10px">
+        <div><label for="cbpm">Pulsos por minuto</label><input type="number" id="cbpm" value="90" min="30" max="260" inputmode="numeric"></div>
+        <div><label for="cbeats">Tiempos por compás</label><input type="number" id="cbeats" value="4" min="2" max="12" inputmode="numeric"></div>
+      </div>
+      <div class="row" style="margin:10px 0">
+        <button class="rec" id="rec">● Grabar</button>
+        <select id="dur" aria-label="Duración" style="flex:1 1 120px"><option value=".25">Muy corta (¼)</option><option value=".5">Corta (½)</option><option value="1" selected>Normal (1)</option><option value="1.5">Larga (1½)</option><option value="2">Muy larga (2)</option></select>
+        <select id="chd" aria-label="Acorde" style="flex:1 1 140px"></select>
+      </div>
+      <div class="edkeys keys" id="edkeys" aria-label="Teclado para grabar"></div>
+      <div class="row" style="margin-bottom:10px"><button id="rest">Silencio</button><button id="undo">Borrar última</button><button id="cnew">Nueva</button><button id="csave" class="play">Guardar</button></div>
+      <textarea id="ctext" aria-label="Notas de la canción" placeholder="G3:1@C G3:.5 A3 ..."></textarea>
+      <p class="note">Formato: nota + octava, dos puntos, duración en tiempos, y @ con el acorde de la izquierda cuando cambia. Ej. <code>E4:1.5@G</code>. Un guion es silencio: <code>-:1</code>. Un asterisco (<code>C4*</code>) marca una nota que se movió de octava para que cupiera. Mano izquierda sola: <code>LB-C</code> (bajo Do) y <code>LA-C</code> (acorde Do).</p>
+    </div>
+  </section>
+
+  <!-- IMPORTAR -->
+  <section id="v-import" class="view" hidden>
+    <div class="panel">
+      <div class="row" style="justify-content:space-between"><h2 style="margin:0">Agregar canción</h2><button id="impBack">✕ Cerrar</button></div>
+      <p class="note">Lo mejor es un <b>MIDI</b> o una partitura de <b>MuseScore</b>; salen casi perfectas. Un audio también sirve, pero sale mejor si el acordeón suena solo (un tutorial o un requinto) y casi siempre hay que corregir algunas notas.</p>
+      <label class="drop" for="file">
+        <input type="file" id="file" accept=".mid,.midi,.kar,.xml,.musicxml,.mxl,.json,audio/*,.mp3,.m4a,.wav,.ogg,.aac">
+        <b>📂 Elegir archivo</b>
+        <span>MIDI · MusicXML · MXL · audio (MP3, M4A, WAV) · canción compartida (.json)</span>
+      </label>
+      <div class="row" style="margin-top:10px">
+        <button id="recAudio" class="wide">🎙️ Grabar audio con el micrófono (hasta 90 s)</button>
+      </div>
+      <p class="note" id="impMsg" role="status"></p>
+    </div>
+
+    <div class="panel" id="audioBox" hidden>
+      <h2>Sacar la melodía del audio</h2>
+      <p class="note" id="audioInfo"></p>
+      <div class="grid2">
+        <div><label for="aFrom">Desde (segundo)</label><input type="number" id="aFrom" value="0" min="0" step="0.5" inputmode="decimal"></div>
+        <div><label for="aTo">Hasta (segundo)</label><input type="number" id="aTo" value="30" min="1" step="0.5" inputmode="decimal"></div>
+        <div><label for="aBpm">Pulsos por minuto</label><input type="number" id="aBpm" value="100" min="40" max="240" inputmode="numeric"></div>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button id="aPlay">▶ Escuchar ese pedazo</button>
+        <button id="aTap">👆 Marcar el pulso</button>
+        <button id="aGo" class="play">Sacar notas</button>
+      </div>
+      <p class="note">Para el pulso, toca "Marcar el pulso" al ritmo de la canción varias veces. Escoge un pedazo corto (de 20 a 40 segundos) donde se oiga claro el acordeón.</p>
+      <div class="bar" hidden id="aBar"><i></i></div>
+    </div>
+
+    <div class="panel" id="trackBox" hidden>
+      <h2>Acomodar a tu acordeón</h2>
+      <label for="iName">Nombre</label>
+      <input type="text" id="iName">
+      <p class="lab2">¿Qué pista es la melodía?</p>
+      <div id="tracks" class="tracks"></div>
+      <div class="grid2" style="margin-top:12px">
+        <div><label for="iPick">Si hay varias notas juntas, usar</label><select id="iPick"><option value="high">La de arriba (melodía)</option><option value="low">La de abajo</option></select></div>
+        <div><label for="iShift">Tono</label><select id="iShift"></select></div>
+        <div><label for="iBpm">Pulsos por minuto</label><input type="number" id="iBpm" min="30" max="260" inputmode="numeric"></div>
+      </div>
+      <p class="stats" id="iStats"></p>
+      <div class="strip" id="iStrip"></div>
+      <div class="row" style="margin-top:10px">
+        <button id="iPrev">▶ Oír el inicio</button>
+        <button id="iSave" class="play">Guardar y practicar</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- AJUSTES -->
+  <section id="v-ajustes" class="view" hidden>
+    <div class="panel">
+      <h2>Tu acordeón</h2>
+      <div class="grid2">
+        <div><label for="low">Tecla más grave</label><select id="low"><option value="55">Sol (G3), la más común</option><option value="53">Fa (F3)</option></select></div>
+        <div><label for="bass">Tus 8 bajos (4 columnas)</label><input type="text" id="bass" value="F C G D"></div>
+        <div><label for="lang">Nombres de notas</label><select id="lang"><option value="es">Do Re Mi</option><option value="en">C D E</option></select></div>
+        <div><label for="sens">Sensibilidad del micrófono</label><input type="range" id="sens" min="1" max="10" value="5"></div>
+      </div>
+      <p class="note">Revisa qué letra trae cada columna de bajos de tu acordeón y escríbelas en orden (F=Fa, C=Do, G=Sol, D=Re, A=La, E=Mi, Bb=Si♭). Si el micrófono no reconoce tus notas, súbele a la sensibilidad; si "oye" notas que no tocaste, bájale.</p>
+    </div>
+    <div class="panel">
+      <h2>Respaldo</h2>
+      <p class="note" style="margin:0 0 10px">Tus canciones se guardan en este teléfono. Si cambias de teléfono, primero baja el respaldo y luego súbelo en el nuevo.</p>
+      <div class="row"><button id="bkDown">⬇ Bajar respaldo</button><label class="btnlike" for="bkUp">⬆ Subir respaldo<input type="file" id="bkUp" accept=".json" hidden></label></div>
+      <p class="note" id="bkMsg"></p>
+    </div>
+    <div class="panel">
+      <h2>Ponerla en tu pantalla de inicio</h2>
+      <p class="note" style="margin:0"><b>Android (Chrome):</b> menú ⋮ → "Agregar a la pantalla principal" o "Instalar app".<br><b>iPhone (Safari):</b> botón Compartir → "Agregar a inicio".<br>Ya instalada, funciona aunque no tengas internet.</p>
+      <button id="install" class="play wide" hidden style="margin-top:10px">Instalar la app</button>
+    </div>
+  </section>
+
+  <!-- AYUDA -->
+  <section id="v-ayuda" class="view" hidden>
+    <div class="panel tips">
+      <h2>¿De dónde saco las canciones?</h2>
+      <p><b>MIDI (lo más fácil):</b> busca en Google <i>"nombre de la canción midi"</i> o <i>"nombre de la canción karaoke midi"</i>. Baja el archivo .mid y súbelo en Canciones → Agregar canción. Casi todas las norteñas famosas tienen MIDI.</p>
+      <p><b>MuseScore:</b> en musescore.com busca la canción (por ejemplo <i>"acordeón Los Tigres del Norte"</i>). Ahí la gente sube arreglos para acordeón. Bájala como <b>MusicXML</b> o <b>MIDI</b>.</p>
+      <p><b>Audio:</b> si no hay MIDI, sube el MP3 o graba con el micrófono un tutorial donde se oiga el acordeón solo. Escoge un pedazo corto, marca el pulso y luego corrige las notas que salgan raras.</p>
+      <p><b>PDF de partitura:</b> la app no lee PDF directamente. Casi siempre esa misma partitura está en MuseScore, y de ahí la bajas en MusicXML.</p>
+    </div>
+    <div class="panel tips">
+      <h2>Cuando la importas</h2>
+      <p><b>Pista:</b> elige la que diga Acordeón, Melodía, Voz o Requinto. La marcada con ★ es la que la app cree que es el acordeón.</p>
+      <p><b>Tono:</b> tu teclado tiene 17 teclas, así que la app busca solita el tono donde más notas caben y donde tus bajos le quedan. Las notas que de plano no caben se mueven una octava y salen con línea punteada.</p>
+      <p><b>Para compartir:</b> en Canciones, "Compartir" baja un archivo que otro compañero puede subir en su app.</p>
+    </div>
+    <div class="panel tips">
+      <h2>Lo básico del acordeón</h2>
+      <p><b>Mano derecha:</b> las teclas. El número de cada tecla es su lugar, contando desde la más grave (la más cercana a tu cara).</p>
+      <p><b>Mano izquierda:</b> cada columna tiene un botón de bajo (una nota) y uno de acorde (varias notas juntas).</p>
+      <p><b>Fuelle:</b> sin aire no suena nada. Abre y cierra parejo, y cambia de dirección al final de una frase, nunca a media nota.</p>
+      <p><b>Ruta sugerida:</b> cinco dedos → escala de Sol → polka con la izquierda → Himno a la alegría → La cucaracha → tus canciones.</p>
+    </div>
+  </section>
+</main>
+
+<div class="splash" id="splash" hidden>
+  <div class="card">
+    <div class="star">🎄</div>
+    <h2 id="spTitle">¡Feliz Navidad!</h2>
+    <p id="spMsg"></p>
+    <p class="from" id="spFrom"></p>
+    <button class="play wide" id="spGo">Empezar a tocar</button>
+  </div>
+</div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
