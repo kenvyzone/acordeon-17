@@ -66,6 +66,7 @@ export function melodyFrom(notes, { pick = 'high', grid = 0.25 } = {}) {
   const q = x => Math.round(x / grid) * grid;
   const groups = new Map();
   for (const n of notes) {
+    if (n.dur < 0.06 || n.midi < 24) continue; // notas fantasma o de control, no son melodía
     const s = q(n.start);
     const g = groups.get(s);
     if (!g || (pick === 'high' ? n.midi > g.midi : n.midi < g.midi)) groups.set(s, { ...n, start: s });
@@ -150,7 +151,8 @@ export function arrange({ track, all, low, cols, ts = [4, 4], pick = 'high', shi
   const events = [];
   let cursor = offset;
   for (const n of mel) {
-    if (n.start > cursor + 1e-6) events.push({ kind: 'r', dur: n.start - cursor, start: cursor });
+    // Silencios largos (cuando canta la voz) se recortan a 2 compases para no esperar de más al practicar.
+    if (n.start > cursor + 1e-6) events.push({ kind: 'r', dur: Math.min(n.start - cursor, measure * 2), start: cursor });
     let m = n.midi + total, fold = false;
     while (m < low) { m += 12; fold = true; }
     while (m > low + 16) { m -= 12; fold = true; }

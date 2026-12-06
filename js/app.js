@@ -396,7 +396,7 @@ $('#file').addEventListener('change', async e => {
   const f = e.target.files[0]; if (!f) return;
   $('#audioBox').hidden = true; $('#trackBox').hidden = true;
   impMsg('Leyendo ' + f.name + '…');
-  const base = f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
+  const base = f.name.replace(/\.[^.]+$/, '').replace(/\s*\([^)]*\.(com|net|org|mx)[^)]*\)/gi, '').replace(/_+/g, ' ').replace(/\s+-\s+/g, ' - ').replace(/\s+/g, ' ').trim();
   try {
     const buf = await f.arrayBuffer();
     const ext = (f.name.split('.').pop() || '').toLowerCase();
