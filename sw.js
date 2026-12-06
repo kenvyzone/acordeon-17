@@ -1,5 +1,5 @@
 // Guarda la app en el teléfono para que funcione sin internet.
-const V = 'acd-v2';
+const V = 'acd-v3';
 const SHELL = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/arrange.js', 'js/midi.js', 'js/musicxml.js', 'js/pitch.js', 'js/audio.js', 'js/songs.js', 'js/config.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png'];
 
 self.addEventListener('install', e => {

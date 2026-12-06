@@ -63,7 +63,7 @@ function drawBass() {
 }
 
 /* ---------- Reproductor ---------- */
-let song = null, evs = [], idx = 0, playing = false, timer = null, metro = null, mode = 'esc';
+let beatPos = 0, song = null, evs = [], idx = 0, playing = false, timer = null, metro = null, mode = 'esc';
 let A = null, B = null, hits = [];
 
 function evLabel(e) {
@@ -116,6 +116,17 @@ function show(i) {
   $('#next').textContent = nx ? 'Sigue: ' + nx : 'Última nota';
 }
 const beatMs = () => 60000 / ((song.bpm || 90) * (+$('#tempo').value / 100));
+// Acompañamiento de polka (bajo-acorde) al escuchar, con el acorde que la app propone para cada nota.
+function accomp(e, ms, startBeat) {
+  if (!$('#acomp').checked || !e.chord || evs.some(x => x.kind === 'lb' || x.kind === 'la')) return;
+  const pc = pcOf(e.chord); if (pc == null) return;
+  const sb = ms / 1000 / e.dur, end = startBeat + e.dur - 1e-6;
+  for (let b = Math.ceil(startBeat * 2 - 1e-6) / 2; b < end; b += 0.5) {
+    const when = (b - startBeat) * sb, k = Math.round(b * 2);
+    if (k % 2 === 0) bassTone((k / 2) % 2 === 0 ? pc : (pc + 7) % 12, sb * 0.45, when);
+    else chordTone(pc, sb * 0.3, when);
+  }
+}
 function sound(e, ms) {
   const d = Math.max(0.08, ms / 1000 * 0.92);
   if (e.kind === 'n') tone([hz(e.midi)], d, 0.13);
@@ -146,13 +157,14 @@ function stepRun() {
   const e = evs[idx];
   show(idx);
   const ms = e.dur * beatMs();
-  if (mode === 'esc') sound(e, ms);
+  if (mode === 'esc') { sound(e, ms); accomp(e, ms, beatPos); }
+  beatPos += e.dur;
   timer = setTimeout(() => {
     if (mode === 'yo' && mic.on && e.kind === 'n') markChip(idx, !!hits[idx]);
     idx++;
     if (idx > endIdx()) {
       finishRun();
-      if ($('#loop').checked) { idx = startIdx(); hits = []; if (mode === 'yo') { clearChips(); } }
+      if ($('#loop').checked) { idx = startIdx(); hits = []; beatPos = 0; if (mode === 'yo') { clearChips(); } }
       else { stop(); idx = startIdx(); show(idx); return; }
     }
     stepRun();
@@ -164,7 +176,7 @@ function play() {
   if (!evs.length) return;
   ac();
   if (idx < startIdx() || idx > endIdx()) idx = startIdx();
-  playing = true; hits = []; clearChips(); $('#score').hidden = true;
+  playing = true; hits = []; clearChips(); $('#score').hidden = true; beatPos = 0;
   $('#play').textContent = '■ Parar';
   if (mode === 'yo') {
     let n = 0;
