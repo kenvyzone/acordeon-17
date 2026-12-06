@@ -68,7 +68,7 @@ let nextT = null, beatPos = 0, song = null, evs = [], idx = 0, playing = false, 
 let A = null, B = null, hits = [];
 
 function evLabel(e) {
-  if (e.kind === 'n') return { a: nm(e.midi % 12), b: inRange(e.midi) ? '#' + keyNo(e.midi) + (e.fold ? '↕' : '') : 'fuera' };
+  if (e.kind === 'n') return { a: nm(e.midi % 12), b: inRange(e.midi) ? 'tecla ' + keyNo(e.midi) + (e.fold ? '↕' : '') : 'no cabe' };
   if (e.kind === 'r') return { a: '·', b: 'pausa' };
   return { a: e.pc == null ? '?' : nm(e.pc), b: e.kind === 'lb' ? 'bajo' : 'acorde' };
 }
@@ -269,9 +269,9 @@ function drawSongs() {
   sel.value = v;
   let h = '';
   if (custom.length) {
-    h += custom.slice().reverse().map(c => `<li><span>${esc(c.name)}<small>${parseText(c.notes).filter(e => e.kind === 'n').length} notas · ${c.bpm || 90} ppm</small></span><button data-use="${esc(c.id)}">Practicar</button><button data-edit="${esc(c.id)}">Corregir</button><button data-share="${esc(c.id)}">Compartir</button><button data-del="${esc(c.id)}">Borrar</button></li>`).join('');
-  } else h += '<li><span class="note" style="margin:0">Todavía no agregas ninguna. Dale a "Agregar canción".</span></li>';
-  h += '<li class="grp">Ya vienen en la app</li>' + BUILT.map(s => `<li><span>${esc(s.name)}<small>${esc(s.g)}</small></span><button data-use="${s.id}">Practicar</button></li>`).join('');
+    h += custom.slice().reverse().map(c => `<li class="card"><button class="cmain" data-use="${esc(c.id)}"><span class="ico" aria-hidden="true">${c.band ? '🎺' : '🎵'}</span><span class="ct">${esc(c.name)}<small>${parseText(c.notes).filter(e => e.kind === 'n').length} notas${c.band ? ' · con banda' : ''}</small></span><span class="go" aria-hidden="true">▶</span></button><div class="cact"><button data-edit="${esc(c.id)}">✎ Corregir</button><button data-share="${esc(c.id)}">↗ Compartir</button><button data-del="${esc(c.id)}">✕ Quitar</button></div></li>`).join('');
+  } else h += '<li class="empty">Todavía no tienes canciones tuyas. Dale a <b>Agregar una canción</b> arriba, o empieza con una de abajo.</li>';
+  h += '<li class="grp">Para empezar (ya vienen en la app)</li>' + BUILT.map(s => `<li class="card mini"><button class="cmain" data-use="${s.id}"><span class="ico" aria-hidden="true">${/ejerc/i.test(s.g) ? '🎯' : '🎵'}</span><span class="ct">${esc(s.name)}<small>${esc(s.g)}</small></span><span class="go" aria-hidden="true">▶</span></button></li>`).join('');
   $('#clist').innerHTML = h;
 }
 function updateAB() {
@@ -301,14 +301,15 @@ $('#setB').addEventListener('click', () => { B = idx; if (A == null) A = 0; if (
 $('#clrAB').addEventListener('click', () => { A = null; B = null; updateAB(); drawStrip(); show(idx); });
 
 const HELP = {
-  esc: 'Escuchar: la app toca la canción y te enseña qué tecla va.',
-  yo: 'Toco yo: la app no toca la melodía; te da la cuenta, marca el pulso e ilumina las teclas para que tú toques en tu acordeón. Prende el micrófono para que te califique.',
-  paso: 'Paso a paso: a tu ritmo. Con el micrófono prendido, toca la tecla dorada en tu acordeón y avanza sola. Sin micrófono, usa Siguiente.'
+  esc: 'La app toca la canción y se ilumina la tecla que va. Solo escucha y fíjate.',
+  paso: 'Toca en tu acordeón la tecla dorada. Con 🎤 prendido, la app te oye y pasa sola a la siguiente; sin micrófono, usa "Siguiente".',
+  yo: 'Ahora tú tocas el acordeón y la app pone la banda. Prende 🎤 y al final te dice cuántas notas le atinaste.'
 };
 function setMode(m) {
   stop(); mode = m;
   $$('#mode button').forEach(x => x.classList.toggle('sel', x.dataset.m === m));
   $('#player').classList.toggle('stepmode', m === 'paso');
+  $('#player').dataset.mode = m;
   $('#play').style.display = m === 'paso' ? 'none' : '';
   $('#modeHelp').textContent = HELP[m];
   $('#score').hidden = true; clearChips();
@@ -319,7 +320,17 @@ $('#mode').addEventListener('click', ev => { const b = ev.target.closest('button
 $('#play').addEventListener('click', play);
 $('#nxt').addEventListener('click', () => { if (idx < evs.length - 1) idx++; show(idx); sound(evs[idx], 500); });
 $('#prev').addEventListener('click', () => { if (idx > 0) idx--; show(idx); sound(evs[idx], 500); });
-$('#tempo').addEventListener('input', e => { $('#tval').textContent = e.target.value + '%'; });
+function syncSpeed() {
+  const v = +$('#tempo').value;
+  $('#tval').textContent = v + '%';
+  $$('#speed button').forEach(b => b.classList.toggle('sel', +b.dataset.t === v));
+}
+$('#tempo').addEventListener('input', syncSpeed);
+$('#speed').addEventListener('click', ev => {
+  const b = ev.target.closest('button'); if (!b) return;
+  $('#tempo').value = b.dataset.t; syncSpeed();
+});
+$('#toSongs').addEventListener('click', () => showView('canciones'));
 $('#song').addEventListener('change', e => setSong(e.target.value));
 
 /* ---------- Paso a paso con micrófono ---------- */
@@ -394,6 +405,7 @@ function openEditor(s) {
   $('#cbeats').value = s ? (s.beats || 4) : 4;
   $('#edTitle').textContent = s ? 'Corregir: ' + s.name : 'Escribir una canción a mano';
   showView('canciones');
+  $('#edWrap').open = true;
   $('#editor').scrollIntoView({ behavior: 'smooth' });
 }
 $('#editCur').addEventListener('click', () => openEditor(song));
@@ -433,7 +445,7 @@ function download(name, obj) {
 }
 const fileSafe = s => s.replace(/[^\wáéíóúñÁÉÍÓÚÑ -]/g, '').trim().replace(/\s+/g, '_') || 'cancion';
 async function share(c) {
-  const obj = { app: 'acordeon17', v: 1, songs: [{ name: c.name, bpm: c.bpm, beats: c.beats, notes: c.notes }] };
+  const obj = { app: 'acordeon17', v: 1, songs: [{ name: c.name, bpm: c.bpm, beats: c.beats, notes: c.notes, ...(c.band ? { band: c.band } : {}) }] };
   const file = new File([JSON.stringify(obj)], fileSafe(c.name) + '.json', { type: 'application/json' });
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
     try { await navigator.share({ files: [file], title: c.name }); return; } catch (e) { if (e.name === 'AbortError') return; }
@@ -501,7 +513,7 @@ function importJSON(text) {
   list.forEach((s, i) => {
     if (!s.notes || !s.name) return;
     lastId = 'c' + Date.now() + i;
-    custom.push({ id: lastId, name: String(s.name).slice(0, 80), bpm: +s.bpm || 90, beats: +s.beats || 4, notes: String(s.notes) });
+    custom.push({ id: lastId, name: String(s.name).slice(0, 80), bpm: +s.bpm || 90, beats: +s.beats || 4, notes: String(s.notes), ...(s.band && Array.isArray(s.band.tr) ? { band: s.band } : {}) });
   });
   store(); drawSongs();
   if (lastId) { setSong(lastId); toast(list.length > 1 ? `Se agregaron ${list.length} canciones` : '¡Canción agregada!'); showView('practicar'); }
@@ -640,7 +652,7 @@ $('#iSave').addEventListener('click', () => {
   const band = makeBand(imp, imp.res);
   custom.push({ id, name, bpm: Math.max(30, Math.min(260, +$('#iBpm').value || 100)), beats: imp.ts[0] || 4, notes: toText(imp.res.events), ...(band ? { band } : {}) });
   store(); drawSongs(); setSong(id);
-  $('#tempo').value = 50; $('#tval').textContent = '50%';
+  $('#tempo').value = 50; syncSpeed();
   resetImport();
   showView('practicar');
   toast('¡Lista! Empieza en "Escuchar" a velocidad lenta.');
@@ -660,7 +672,7 @@ $('#bkUp').addEventListener('change', async e => {
     const list = (o.songs || []).filter(s => s.notes && s.name);
     const have = new Set(custom.map(c => c.name + '|' + c.notes));
     let n = 0;
-    list.forEach((s, i) => { if (!have.has(s.name + '|' + s.notes)) { custom.push({ id: 'c' + Date.now() + i, name: s.name, bpm: +s.bpm || 90, beats: +s.beats || 4, notes: s.notes }); n++; } });
+    list.forEach((s, i) => { if (!have.has(s.name + '|' + s.notes)) { custom.push({ id: 'c' + Date.now() + i, name: s.name, bpm: +s.bpm || 90, beats: +s.beats || 4, notes: s.notes, ...(s.band ? { band: s.band } : {}) }); n++; } });
     store(); drawSongs();
     $('#bkMsg').textContent = n ? `Se recuperaron ${n} canciones.` : 'Ya tenías todas esas canciones.';
   } catch (err) { $('#bkMsg').textContent = 'Ese archivo no es un respaldo válido.'; }
@@ -681,6 +693,6 @@ if (!LS.get('acd-splash', false)) {
 }
 
 /* ---------- Arranque ---------- */
-drawKeys(); drawBass(); drawSongs(); setMode('esc');
+drawKeys(); drawBass(); drawSongs(); setMode('esc'); syncSpeed();
 setSong(LS.get('acd-last', 'e1'));
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

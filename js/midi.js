@@ -64,7 +64,8 @@ export function parseMidi(buf) {
   }
   const tracks = raw.map((r, i) => {
     const inst = instrumentName(r.program);
-    const label = [r.name, inst].filter(Boolean).join(' · ') || ('Pista ' + (i + 1));
+    const nm0 = /^(untitled|sin t[ií]tulo|track ?\d*|pista ?\d*)$/i.test(r.name || '') ? '' : r.name;
+    const label = [nm0, inst].filter(Boolean).join(' · ') || ('Pista ' + (i + 1));
     return { name: label, notes: r.notes, program: r.program ?? 0, accordion: r.program === 21 || r.program === 23 || /acord|accord/i.test(r.name) };
   });
   return { tracks, drums: drums.sort((x, y) => x.start - y.start), bpm: tempo ? Math.round(tempo) : 100, ts: ts || [4, 4], title };

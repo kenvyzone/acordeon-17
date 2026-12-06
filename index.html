@@ -23,115 +23,125 @@
   <p id="tagline">Mete cualquier canción y apréndela nota por nota</p>
 </header>
 <nav class="tabs" aria-label="Secciones">
-  <button class="tab sel" data-v="practicar">Practicar</button>
-  <button class="tab" data-v="canciones">Canciones</button>
-  <button class="tab" data-v="ajustes">Ajustes</button>
-  <button class="tab" data-v="ayuda">Ayuda</button>
+  <button class="tab sel" data-v="canciones"><span aria-hidden="true">🎵</span>Canciones</button>
+  <button class="tab" data-v="practicar"><span aria-hidden="true">🪗</span>Practicar</button>
+  <button class="tab" data-v="ayuda"><span aria-hidden="true">💡</span>Ayuda</button>
+  <button class="tab" data-v="ajustes"><span aria-hidden="true">⚙️</span>Ajustes</button>
 </nav>
 
 <main class="wrap">
-  <!-- PRACTICAR -->
-  <section id="v-practicar" class="view">
-    <div class="panel" id="player">
-      <div class="row">
-        <select id="song" aria-label="Elegir canción o ejercicio" style="flex:1 1 200px"></select>
-        <button id="editCur">✎ Corregir</button>
+  <!-- CANCIONES (inicio) -->
+  <section id="v-canciones" class="view">
+    <button class="addbig" id="goImport">
+      <span class="plus" aria-hidden="true">＋</span>
+      <span><b>Agregar una canción</b><small>De un MIDI, una partitura o un audio</small></span>
+    </button>
+    <h2 class="sect">Mis canciones</h2>
+    <ul class="cards" id="clist"></ul>
+    <details class="panel more" id="edWrap">
+      <summary>✍️ Escribir o corregir notas a mano</summary>
+      <div id="editor">
+        <h2 id="edTitle">Escribir una canción a mano</h2>
+        <p class="note" style="margin:0 0 10px">Activa Grabar y toca las teclas de la pantalla en orden, o corrige aquí las notas de una canción que importaste.</p>
+        <input type="text" id="cname" placeholder="Nombre de la canción" aria-label="Nombre de la canción">
+        <div class="grid2" style="margin-top:10px">
+          <div><label for="cbpm">Pulsos por minuto</label><input type="number" id="cbpm" value="90" min="30" max="260" inputmode="numeric"></div>
+          <div><label for="cbeats">Tiempos por compás</label><input type="number" id="cbeats" value="4" min="2" max="12" inputmode="numeric"></div>
+        </div>
+        <div class="row" style="margin:10px 0">
+          <button class="rec" id="rec">● Grabar</button>
+          <select id="dur" aria-label="Duración" style="flex:1 1 120px"><option value=".25">Muy corta (¼)</option><option value=".5">Corta (½)</option><option value="1" selected>Normal (1)</option><option value="1.5">Larga (1½)</option><option value="2">Muy larga (2)</option></select>
+          <select id="chd" aria-label="Acorde" style="flex:1 1 140px"></select>
+        </div>
+        <div class="edkeys keys" id="edkeys" aria-label="Teclado para grabar"></div>
+        <div class="row" style="margin-bottom:10px"><button id="rest">Silencio</button><button id="undo">Borrar última</button><button id="cnew">Nueva</button><button id="csave" class="play">Guardar</button></div>
+        <textarea id="ctext" aria-label="Notas de la canción" placeholder="G3:1@C G3:.5 A3 ..."></textarea>
+        <p class="note">Formato: nota + octava, dos puntos, duración en tiempos, y @ con el acorde de la izquierda cuando cambia. Ej. <code>E4:1.5@G</code>. Un guion es silencio: <code>-:1</code>. Un asterisco (<code>C4*</code>) marca una nota que se movió de octava. Mano izquierda sola: <code>LB-C</code> (bajo Do) y <code>LA-C</code> (acorde Do).</p>
       </div>
-      <div class="now"><span class="big" id="big">Sol</span><span class="sub" id="sub">Elige algo y dale a Tocar</span></div>
-      <div class="next" id="next"></div>
-      <div class="keys" id="keys" aria-label="Teclado de la mano derecha"></div>
-      <div class="lh" id="lh"></div>
-      <div class="strip" id="strip"></div>
-      <div class="row ab">
-        <span class="lab">Practicar un pedazo:</span>
-        <button id="setA">Desde aquí</button>
-        <button id="setB">Hasta aquí</button>
-        <button id="clrAB">Toda</button>
-      </div>
-      <p class="note" id="abInfo"></p>
+    </details>
+  </section>
 
-      <div class="seg" id="mode" style="margin-top:12px">
-        <button data-m="esc" class="sel">Escuchar</button>
-        <button data-m="yo">Toco yo</button>
-        <button data-m="paso">Paso a paso</button>
-      </div>
-      <div class="row" style="margin-top:10px">
+  <!-- PRACTICAR -->
+  <section id="v-practicar" class="view" hidden>
+    <div class="songbar">
+      <button class="back" id="toSongs" aria-label="Volver a mis canciones">←</button>
+      <select id="song" aria-label="Canción que estás practicando"></select>
+    </div>
+
+    <div class="steps" id="mode" role="tablist" aria-label="Cómo practicar">
+      <button data-m="esc" class="sel" role="tab"><i>1</i><span aria-hidden="true">👂</span><b>Escúchala</b></button>
+      <button data-m="paso" role="tab"><i>2</i><span aria-hidden="true">👣</span><b>Paso a paso</b></button>
+      <button data-m="yo" role="tab"><i>3</i><span aria-hidden="true">🎶</span><b>Tócala tú</b></button>
+    </div>
+    <p class="modehelp" id="modeHelp"></p>
+
+    <div class="panel" id="player" data-mode="esc">
+      <div class="now"><span class="big" id="big">Sol</span><span class="sub" id="sub">Dale a ▶ para empezar</span></div>
+      <div class="next" id="next"></div>
+      <div class="ctrl">
+        <button class="step" id="prev" aria-label="Nota anterior">◀</button>
         <button class="play" id="play">▶ Tocar</button>
-        <button class="step" id="prev">◀ Atrás</button>
-        <button class="step" id="nxt">Siguiente ▶</button>
-        <label class="chk"><input type="checkbox" id="loop"> Repetir</label>
-        <label class="chk"><input type="checkbox" id="acomp" checked> Banda de fondo</label>
+        <button class="step stepnext" id="nxt">Siguiente ▶</button>
       </div>
-      <div class="tempo"><span>Velocidad</span><input type="range" id="tempo" min="25" max="120" step="5" value="60" aria-label="Velocidad"><span id="tval">60%</span></div>
+
+      <div class="speed" id="speed" role="group" aria-label="Velocidad">
+        <button data-t="50">🐢 Lento</button>
+        <button data-t="75">🚶 Medio</button>
+        <button data-t="100">🐇 Normal</button>
+      </div>
 
       <div class="micbox">
-        <button id="mic" class="mic">🎤 Escucharme</button>
+        <button id="mic" class="mic">🎤 Que me escuche</button>
         <div class="meter" aria-hidden="true"><i id="lvl"></i></div>
         <span class="heard" id="heard">Micrófono apagado</span>
       </div>
-      <p class="note" id="modeHelp"></p>
+      <div class="keys" id="keys" aria-label="Teclado de la mano derecha"></div>
+      <div class="lh" id="lh"></div>
+
       <p class="score" id="score" hidden></p>
-    </div>
 
-    <div class="panel tips">
-      <h2>Cómo se usa</h2>
-      <p><b>1. Escuchar:</b> la app toca la canción y te ilumina cada tecla. Bájale la velocidad lo que necesites.</p>
-      <p><b>2. Paso a paso:</b> prende el micrófono 🎤. La app te marca una tecla y espera a que la toques en tu acordeón; si le atinas, pasa sola a la siguiente.</p>
-      <p><b>3. Toco yo:</b> te da la cuenta, marca el pulso y tú tocas a tiempo. Con el micrófono prendido, al final te dice cuántas notas le atinaste.</p>
-      <p><b>Pedacito por pedacito:</b> toca una nota de la tira, dale "Desde aquí", toca otra y "Hasta aquí". Con Repetir prendido se queda en ese pedazo hasta que te salga.</p>
-      <p><b>Mano izquierda:</b> el botón con borde dorado es el acorde que va. El ritmo norteño sale de alternar bajo y acorde: bajo, acorde, bajo, acorde.</p>
-    </div>
-  </section>
+      <p class="lab2">Tu avance <small>(toca una nota para brincar ahí)</small></p>
+      <div class="strip" id="strip"></div>
 
-  <!-- CANCIONES -->
-  <section id="v-canciones" class="view" hidden>
-    <div class="panel">
-      <h2>Agregar una canción</h2>
-      <p class="note" style="margin:0 0 12px">Sube un MIDI, una partitura de MuseScore (MusicXML) o un audio, y la app la acomoda a tus 17 teclas.</p>
-      <button class="play wide" id="goImport">＋ Agregar canción</button>
-    </div>
-    <div class="panel">
-      <h2>Tus canciones</h2>
-      <ul class="list" id="clist"></ul>
-    </div>
-    <div class="panel" id="editor">
-      <h2 id="edTitle">Escribir una canción a mano</h2>
-      <p class="note" style="margin:0 0 10px">Activa Grabar y toca las teclas de la pantalla en orden, o corrige aquí las notas de una canción que importaste.</p>
-      <input type="text" id="cname" placeholder="Nombre de la canción" aria-label="Nombre de la canción">
-      <div class="grid2" style="margin-top:10px">
-        <div><label for="cbpm">Pulsos por minuto</label><input type="number" id="cbpm" value="90" min="30" max="260" inputmode="numeric"></div>
-        <div><label for="cbeats">Tiempos por compás</label><input type="number" id="cbeats" value="4" min="2" max="12" inputmode="numeric"></div>
-      </div>
-      <div class="row" style="margin:10px 0">
-        <button class="rec" id="rec">● Grabar</button>
-        <select id="dur" aria-label="Duración" style="flex:1 1 120px"><option value=".25">Muy corta (¼)</option><option value=".5">Corta (½)</option><option value="1" selected>Normal (1)</option><option value="1.5">Larga (1½)</option><option value="2">Muy larga (2)</option></select>
-        <select id="chd" aria-label="Acorde" style="flex:1 1 140px"></select>
-      </div>
-      <div class="edkeys keys" id="edkeys" aria-label="Teclado para grabar"></div>
-      <div class="row" style="margin-bottom:10px"><button id="rest">Silencio</button><button id="undo">Borrar última</button><button id="cnew">Nueva</button><button id="csave" class="play">Guardar</button></div>
-      <textarea id="ctext" aria-label="Notas de la canción" placeholder="G3:1@C G3:.5 A3 ..."></textarea>
-      <p class="note">Formato: nota + octava, dos puntos, duración en tiempos, y @ con el acorde de la izquierda cuando cambia. Ej. <code>E4:1.5@G</code>. Un guion es silencio: <code>-:1</code>. Un asterisco (<code>C4*</code>) marca una nota que se movió de octava para que cupiera. Mano izquierda sola: <code>LB-C</code> (bajo Do) y <code>LA-C</code> (acorde Do).</p>
+      <details class="more">
+        <summary>Más opciones</summary>
+        <div class="row ab">
+          <span class="lab">Practicar solo un pedazo:</span>
+          <button id="setA">Desde aquí</button>
+          <button id="setB">Hasta aquí</button>
+          <button id="clrAB">Toda</button>
+        </div>
+        <p class="note" id="abInfo"></p>
+        <div class="row" style="margin-top:8px">
+          <label class="chk"><input type="checkbox" id="loop"> Repetir sin parar</label>
+          <label class="chk"><input type="checkbox" id="acomp" checked> Banda de fondo</label>
+        </div>
+        <div class="tempo"><span>Velocidad exacta</span><input type="range" id="tempo" min="25" max="120" step="5" value="75" aria-label="Velocidad exacta"><span id="tval">75%</span></div>
+        <button id="editCur" style="margin-top:10px">✎ Corregir notas de esta canción</button>
+      </details>
     </div>
   </section>
 
   <!-- IMPORTAR -->
   <section id="v-import" class="view" hidden>
+    <div class="songbar">
+      <button class="back" id="impBack" aria-label="Volver a mis canciones">←</button>
+      <h2 style="margin:0">Agregar canción</h2>
+    </div>
     <div class="panel">
-      <div class="row" style="justify-content:space-between"><h2 style="margin:0">Agregar canción</h2><button id="impBack">✕ Cerrar</button></div>
-      <p class="note">Lo mejor es un <b>MIDI</b> o una partitura de <b>MuseScore</b>; salen casi perfectas. Un audio también sirve, pero sale mejor si el acordeón suena solo (un tutorial o un requinto) y casi siempre hay que corregir algunas notas.</p>
+      <p class="stepq"><i>1</i> Escoge el archivo de la canción</p>
       <label class="drop" for="file">
         <input type="file" id="file" accept=".mid,.midi,.kar,.xml,.musicxml,.mxl,.json,audio/*,.mp3,.m4a,.wav,.ogg,.aac">
-        <b>📂 Elegir archivo</b>
-        <span>MIDI · MusicXML · MXL · audio (MP3, M4A, WAV) · canción compartida (.json)</span>
+        <b>📂 Buscar en mi teléfono</b>
+        <span>Lo mejor: un <b>MIDI</b> (.mid). También partituras de MuseScore o un audio.</span>
       </label>
-      <div class="row" style="margin-top:10px">
-        <button id="recAudio" class="wide">🎙️ Grabar audio con el micrófono (hasta 90 s)</button>
-      </div>
+      <button id="recAudio" class="wide" style="margin-top:10px">🎙️ O grábala con el micrófono</button>
       <p class="note" id="impMsg" role="status"></p>
+      <p class="note">¿No tienes el archivo? Busca en Google <i>"nombre de la canción midi"</i>. Más ideas en <b>Ayuda</b>.</p>
     </div>
 
     <div class="panel" id="audioBox" hidden>
-      <h2>Sacar la melodía del audio</h2>
+      <p class="stepq"><i>2</i> Escoge el pedazo del audio</p>
       <p class="note" id="audioInfo"></p>
       <div class="grid2">
         <div><label for="aFrom">Desde (segundo)</label><input type="number" id="aFrom" value="0" min="0" step="0.5" inputmode="decimal"></div>
@@ -139,31 +149,34 @@
         <div><label for="aBpm">Pulsos por minuto</label><input type="number" id="aBpm" value="100" min="40" max="240" inputmode="numeric"></div>
       </div>
       <div class="row" style="margin-top:10px">
-        <button id="aPlay">▶ Escuchar ese pedazo</button>
-        <button id="aTap">👆 Marcar el pulso</button>
-        <button id="aGo" class="play">Sacar notas</button>
+        <button id="aPlay">▶ Oír ese pedazo</button>
+        <button id="aTap">👆 Marcar el ritmo</button>
+        <button id="aGo" class="play">Sacar las notas</button>
       </div>
-      <p class="note">Para el pulso, toca "Marcar el pulso" al ritmo de la canción varias veces. Escoge un pedazo corto (de 20 a 40 segundos) donde se oiga claro el acordeón.</p>
+      <p class="note">Escoge un pedazo corto (20 a 40 segundos) donde se oiga claro el acordeón. Para el ritmo, toca "Marcar el ritmo" al compás varias veces.</p>
       <div class="bar" hidden id="aBar"><i></i></div>
     </div>
 
     <div class="panel" id="trackBox" hidden>
-      <h2>Acomodar a tu acordeón</h2>
-      <label for="iName">Nombre</label>
-      <input type="text" id="iName">
-      <p class="lab2">¿Qué pista es la melodía?</p>
+      <p class="stepq"><i>2</i> ¿Qué instrumento quieres aprender?</p>
+      <p class="note" style="margin:0 0 8px">La marcada con ★ es la que te recomendamos. Los demás instrumentos sonarán de fondo.</p>
       <div id="tracks" class="tracks"></div>
-      <div class="grid2" style="margin-top:12px">
-        <div><label for="iPick">Si hay varias notas juntas, usar</label><select id="iPick"><option value="high">La de arriba (melodía)</option><option value="low">La de abajo</option></select></div>
-        <div><label for="iShift">Tono</label><select id="iShift"></select></div>
-        <div><label for="iBpm">Pulsos por minuto</label><input type="number" id="iBpm" min="30" max="260" inputmode="numeric"></div>
-      </div>
       <p class="stats" id="iStats"></p>
-      <div class="strip" id="iStrip"></div>
+      <p class="stepq" style="margin-top:16px"><i>3</i> Ponle nombre y guárdala</p>
+      <input type="text" id="iName" aria-label="Nombre de la canción">
       <div class="row" style="margin-top:10px">
-        <button id="iPrev">▶ Oír el inicio</button>
-        <button id="iSave" class="play">Guardar y practicar</button>
+        <button id="iPrev">▶ Oír cómo quedó</button>
+        <button id="iSave" class="play" style="flex:1">✔ Guardar y practicar</button>
       </div>
+      <details class="more">
+        <summary>Opciones avanzadas</summary>
+        <div class="grid2">
+          <div><label for="iShift">Tono</label><select id="iShift"></select></div>
+          <div><label for="iBpm">Pulsos por minuto</label><input type="number" id="iBpm" min="30" max="260" inputmode="numeric"></div>
+          <div><label for="iPick">Si suenan varias notas juntas, usar</label><select id="iPick"><option value="high">La de arriba (melodía)</option><option value="low">La de abajo</option></select></div>
+        </div>
+        <div class="strip" id="iStrip"></div>
+      </details>
     </div>
   </section>
 
